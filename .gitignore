@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+
+# Don't commit screening results or resumes
+screening-results.json
+*.xlsx
+*.pdf
+*.txt

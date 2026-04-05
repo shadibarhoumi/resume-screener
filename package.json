@@ -1,0 +1,31 @@
+{
+  "name": "resume-screener",
+  "version": "1.0.0",
+  "description": "CLI tool to OCR, screen, and review resumes using Claude AI",
+  "private": true,
+  "scripts": {
+    "convert": "tsx src/cli.ts convert",
+    "score": "tsx src/cli.ts score",
+    "report": "tsx src/cli.ts report",
+    "review": "tsx src/cli.ts review",
+    "run": "tsx src/cli.ts run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "commander": "10.0.0",
+    "exceljs": "^4.4.0",
+    "express": "4.21.2",
+    "pdf-lib": "1.17.1",
+    "pdf2pic": "3.1.1",
+    "sharp": "0.32.4",
+    "tesseract.js": "5.1.1",
+    "tiny-async-pool": "2.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "4.17.21",
+    "@types/node": "18.11.9",
+    "@types/tiny-async-pool": "2.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "5.1.6"
+  }
+}

@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resume Screener — Review</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            slate: { 850: '#172033' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .resume-text { font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+    .card-hover { transition: all 0.15s; }
+    .card-hover:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+  </style>
+</head>
+<body class="h-full bg-slate-900 text-slate-100">
+  <div id="app" class="h-full flex flex-col">
+    <!-- Top bar -->
+    <header class="flex-shrink-0 border-b border-slate-700 bg-slate-800/80 backdrop-blur px-6 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <h1 class="text-lg font-semibold tracking-tight">Resume Screener</h1>
+        <div class="flex gap-1">
+          <button onclick="showView('dashboard')" id="tab-dashboard" class="tab-btn px-3 py-1 rounded text-sm font-medium transition-colors">Dashboard</button>
+          <button onclick="showView('review')" id="tab-review" class="tab-btn px-3 py-1 rounded text-sm font-medium transition-colors">Review</button>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div id="stats-bar" class="flex gap-3 text-xs mono"></div>
+        <button onclick="exportExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-sm font-medium transition-colors">Export Excel</button>
+      </div>
+    </header>
+
+    <!-- Dashboard View -->
+    <div id="view-dashboard" class="flex-1 overflow-auto p-6 hidden">
+      <div class="max-w-7xl mx-auto space-y-6">
+        <!-- Stats cards -->
+        <div class="grid grid-cols-5 gap-4" id="stat-cards"></div>
+
+        <!-- Charts row -->
+        <div class="grid grid-cols-2 gap-6">
+          <div class="bg-slate-800 rounded-lg border border-slate-700 p-5">
+            <h3 class="text-sm font-semibold text-slate-300 mb-4">Skip Reason Breakdown</h3>
+            <canvas id="chart-skip-reasons" height="260"></canvas>
+          </div>
+          <div class="bg-slate-800 rounded-lg border border-slate-700 p-5">
+            <h3 class="text-sm font-semibold text-slate-300 mb-4">Tier Distribution</h3>
+            <canvas id="chart-tiers" height="260"></canvas>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-6">
+          <div class="bg-slate-800 rounded-lg border border-slate-700 p-5">
+            <h3 class="text-sm font-semibold text-slate-300 mb-4">Education Gate (Masters Candidates)</h3>
+            <canvas id="chart-education" height="200"></canvas>
+          </div>
+          <div class="bg-slate-800 rounded-lg border border-slate-700 p-5">
+            <h3 class="text-sm font-semibold text-slate-300 mb-4">Top Schools (Screened Candidates)</h3>
+            <div id="school-list" class="space-y-2 max-h-[240px] overflow-auto"></div>
+          </div>
+        </div>
+
+        <!-- Insights -->
+        <div class="bg-slate-800 rounded-lg border border-slate-700 p-5">
+          <h3 class="text-sm font-semibold text-slate-300 mb-3">Key Insights</h3>
+          <div id="insights" class="grid grid-cols-2 gap-3 text-sm"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Review View -->
+    <div id="view-review" class="flex-1 overflow-hidden flex hidden">
+      <!-- Left sidebar: candidate list -->
+      <div class="w-80 flex-shrink-0 border-r border-slate-700 flex flex-col bg-slate-800/50">
+        <div class="p-3 border-b border-slate-700 space-y-2">
+          <input id="search" type="text" placeholder="Search name, school..."
+            class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-1.5 text-sm placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500">
+          <div class="flex gap-1">
+            <button onclick="setFilter('all')" data-filter="all" class="filter-btn flex-1 px-2 py-1 rounded text-xs font-medium bg-slate-700 text-slate-300">All</button>
+            <button onclick="setFilter('tier1')" data-filter="tier1" class="filter-btn flex-1 px-2 py-1 rounded text-xs font-medium bg-slate-700 text-slate-300">T1</button>
+            <button onclick="setFilter('tier2')" data-filter="tier2" class="filter-btn flex-1 px-2 py-1 rounded text-xs font-medium bg-slate-700 text-slate-300">T2</button>
+            <button onclick="setFilter('pass')" data-filter="pass" class="filter-btn flex-1 px-2 py-1 rounded text-xs font-medium bg-slate-700 text-slate-300">Pass</button>
+            <button onclick="setFilter('fail')" data-filter="fail" class="filter-btn flex-1 px-2 py-1 rounded text-xs font-medium bg-slate-700 text-slate-300">Fail</button>
+            <button onclick="setFilter('pending')" data-filter="pending" class="filter-btn flex-1 px-2 py-1 rounded text-xs font-medium bg-slate-700 text-slate-300">Pending</button>
+          </div>
+        </div>
+        <div id="candidate-list" class="flex-1 overflow-auto"></div>
+      </div>
+
+      <!-- Main content: resume + scoring -->
+      <div class="flex-1 flex overflow-hidden">
+        <!-- Resume text -->
+        <div class="flex-1 overflow-auto p-5 border-r border-slate-700" id="resume-pane">
+          <div class="text-slate-500 text-sm flex items-center justify-center h-full">Select a candidate to view their resume</div>
+        </div>
+
+        <!-- Scoring panel -->
+        <div class="w-96 flex-shrink-0 overflow-auto bg-slate-800/30 p-5" id="scoring-pane">
+          <div class="text-slate-500 text-sm flex items-center justify-center h-full">Select a candidate</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let candidates = []
+    let analytics = null
+    let currentFilter = 'all'
+    let currentSearch = ''
+    let selectedId = null
+    let charts = {}
+
+    // Init
+    async function init() {
+      const [candRes, analyticsRes] = await Promise.all([
+        fetch('/api/candidates').then(r => r.json()),
+        fetch('/api/analytics').then(r => r.json()),
+      ])
+      candidates = candRes.results.filter(r => r.tier === 1 || r.tier === 2)
+      analytics = analyticsRes
+      showView('dashboard')
+      renderList()
+      updateStatsBar()
+    }
+
+    function showView(view) {
+      document.getElementById('view-dashboard').classList.toggle('hidden', view !== 'dashboard')
+      document.getElementById('view-review').classList.toggle('hidden', view !== 'review')
+      document.getElementById('tab-dashboard').className = `tab-btn px-3 py-1 rounded text-sm font-medium transition-colors ${view === 'dashboard' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'}`
+      document.getElementById('tab-review').className = `tab-btn px-3 py-1 rounded text-sm font-medium transition-colors ${view === 'review' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'}`
+      if (view === 'dashboard') renderDashboard()
+    }
+
+    function updateStatsBar() {
+      if (!analytics) return
+      const { tiers, verdicts } = analytics
+      document.getElementById('stats-bar').innerHTML = `
+        <span class="text-blue-400">${tiers.tier1} T1</span>
+        <span class="text-cyan-400">${tiers.tier2} T2</span>
+        <span class="text-slate-500">|</span>
+        <span class="text-emerald-400">${verdicts.pass} pass</span>
+        <span class="text-red-400">${verdicts.fail} fail</span>
+        <span class="text-amber-400">${verdicts.pending} pending</span>
+      `
+    }
+
+    // Dashboard
+    function renderDashboard() {
+      if (!analytics) return
+      const { total, tiers, verdicts, skipReasons, schools, educationGate } = analytics
+
+      // Stat cards
+      document.getElementById('stat-cards').innerHTML = [
+        { label: 'Total Resumes', value: total, color: 'slate' },
+        { label: 'Tier 1', value: tiers.tier1, color: 'blue' },
+        { label: 'Tier 2', value: tiers.tier2, color: 'cyan' },
+        { label: 'Skipped', value: tiers.skip, color: 'amber' },
+        { label: 'Pass Rate', value: `${total > 0 ? ((tiers.tier1 + tiers.tier2) / total * 100).toFixed(0) : 0}%`, color: 'emerald' },
+      ].map(c => `
+        <div class="bg-slate-800 rounded-lg border border-slate-700 p-4 card-hover">
+          <div class="text-xs text-slate-400 font-medium uppercase tracking-wide">${c.label}</div>
+          <div class="text-2xl font-bold mt-1 text-${c.color}-400">${c.value}</div>
+        </div>
+      `).join('')
+
+      // Skip reasons chart
+      destroyChart('chart-skip-reasons')
+      const skipCtx = document.getElementById('chart-skip-reasons').getContext('2d')
+      const skipColors = ['#f97316','#ef4444','#8b5cf6','#06b6d4','#22c55e','#eab308','#ec4899','#64748b','#14b8a6','#f43f5e']
+      charts['chart-skip-reasons'] = new Chart(skipCtx, {
+        type: 'bar',
+        data: {
+          labels: skipReasons.map(s => s.reason),
+          datasets: [{
+            data: skipReasons.map(s => s.count),
+            backgroundColor: skipReasons.map((_, i) => skipColors[i % skipColors.length]),
+            borderRadius: 4,
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+            y: { grid: { display: false }, ticks: { color: '#cbd5e1', font: { size: 11 } } },
+          },
+        }
+      })
+
+      // Tier pie
+      destroyChart('chart-tiers')
+      const tierCtx = document.getElementById('chart-tiers').getContext('2d')
+      charts['chart-tiers'] = new Chart(tierCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Tier 1', 'Tier 2', 'Skipped'],
+          datasets: [{
+            data: [tiers.tier1, tiers.tier2, tiers.skip],
+            backgroundColor: ['#3b82f6', '#06b6d4', '#64748b'],
+            borderWidth: 0,
+          }]
+        },
+        options: {
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1', padding: 16 } },
+          },
+          cutout: '55%',
+        }
+      })
+
+      // Education gate chart
+      destroyChart('chart-education')
+      const eduCtx = document.getElementById('chart-education').getContext('2d')
+      const passed = educationGate.mastersTotal - educationGate.mastersSkipped
+      charts['chart-education'] = new Chart(eduCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Passed (US Undergrad)', 'Skipped (Non-US / Unknown)', `No Undergrad Listed`],
+          datasets: [{
+            data: [passed - educationGate.noUndergradListed, educationGate.mastersSkipped - educationGate.noUndergradListed, educationGate.noUndergradListed],
+            backgroundColor: ['#22c55e', '#ef4444', '#eab308'],
+            borderWidth: 0,
+          }]
+        },
+        options: {
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1', padding: 12, font: { size: 11 } } },
+          },
+          cutout: '50%',
+        }
+      })
+
+      // School list
+      document.getElementById('school-list').innerHTML = schools.slice(0, 15).map((s, i) => `
+        <div class="flex items-center justify-between py-1.5 ${i > 0 ? 'border-t border-slate-700/50' : ''}">
+          <span class="text-sm text-slate-300">${s.school}</span>
+          <span class="mono text-xs text-slate-400 bg-slate-700 px-2 py-0.5 rounded">${s.count}</span>
+        </div>
+      `).join('')
+
+      // Insights
+      const skipPct = (tiers.skip / total * 100).toFixed(0)
+      const eduSkipPct = total > 0 ? (educationGate.mastersSkipped / total * 100).toFixed(0) : 0
+      const topSkip = skipReasons[0]
+      const insights = [
+        { icon: '📊', text: `<b>${skipPct}%</b> of candidates were filtered out. The bar is high — only <b>${tiers.tier1 + tiers.tier2}</b> of <b>${total}</b> made it through.` },
+        { icon: '🎓', text: `Education gate caught <b>${educationGate.mastersSkipped}</b> Masters candidates (<b>${eduSkipPct}%</b> of all resumes). <b>${educationGate.noUndergradListed}</b> had no undergrad listed.` },
+        { icon: '🚫', text: `Top skip reason: <b>${topSkip?.reason}</b> (${topSkip?.count} candidates). ${topSkip?.reason?.includes('Non-US') ? 'The international student filter is doing most of the work.' : ''}` },
+        { icon: '🏫', text: `<b>${schools.length}</b> unique schools represented among screened candidates. ${schools[0] ? `<b>${schools[0].school}</b> leads with ${schools[0].count} candidates.` : ''}` },
+      ]
+      document.getElementById('insights').innerHTML = insights.map(i => `
+        <div class="bg-slate-700/40 rounded p-3 flex gap-2">
+          <span>${i.icon}</span>
+          <span class="text-slate-300">${i.text}</span>
+        </div>
+      `).join('')
+    }
+
+    function destroyChart(id) {
+      if (charts[id]) { charts[id].destroy(); delete charts[id] }
+    }
+
+    // Review view
+    function getFilteredCandidates() {
+      return candidates.filter(c => {
+        if (currentFilter === 'tier1' && c.tier !== 1) return false
+        if (currentFilter === 'tier2' && c.tier !== 2) return false
+        if (currentFilter === 'pass' && c.verdict !== 'pass') return false
+        if (currentFilter === 'fail' && c.verdict !== 'fail') return false
+        if (currentFilter === 'pending' && c.verdict) return false
+        if (currentSearch) {
+          const q = currentSearch.toLowerCase()
+          return c.name.toLowerCase().includes(q) || c.school.toLowerCase().includes(q)
+        }
+        return true
+      })
+    }
+
+    function renderList() {
+      const filtered = getFilteredCandidates()
+      const list = document.getElementById('candidate-list')
+      list.innerHTML = filtered.map(c => {
+        const verdictBadge = c.verdict === 'pass'
+          ? '<span class="text-[10px] font-bold text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded">PASS</span>'
+          : c.verdict === 'fail'
+          ? '<span class="text-[10px] font-bold text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded">FAIL</span>'
+          : ''
+        const tierColor = c.tier === 1 ? 'text-blue-400 bg-blue-400/10' : 'text-cyan-400 bg-cyan-400/10'
+        const isSelected = c.id === selectedId
+        return `
+          <div onclick="selectCandidate('${c.id}')"
+            class="px-3 py-2.5 border-b border-slate-700/50 cursor-pointer transition-colors ${isSelected ? 'bg-blue-600/20 border-l-2 border-l-blue-500' : 'hover:bg-slate-700/30 border-l-2 border-l-transparent'}">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium truncate">${c.name}</span>
+              <div class="flex items-center gap-1.5">
+                ${verdictBadge}
+                <span class="text-[10px] font-bold ${tierColor} px-1.5 py-0.5 rounded">T${c.tier}</span>
+              </div>
+            </div>
+            <div class="text-xs text-slate-400 mt-0.5 truncate">${c.school}</div>
+          </div>
+        `
+      }).join('')
+    }
+
+    async function selectCandidate(id) {
+      selectedId = id
+      renderList()
+      const c = candidates.find(c => c.id === id)
+      if (!c) return
+
+      // Load resume text
+      const resumeText = await fetch(`/api/resume/${id}`).then(r => r.text())
+
+      document.getElementById('resume-pane').innerHTML = `
+        <div class="fade-in">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold">${c.name}</h2>
+            <span class="mono text-xs text-slate-500">${c.filename}</span>
+          </div>
+          <div class="resume-text text-slate-300 bg-slate-800 rounded-lg border border-slate-700 p-4">${escapeHtml(resumeText)}</div>
+        </div>
+      `
+
+      const verdictClass = (v) => c.verdict === v
+        ? v === 'pass' ? 'bg-emerald-600 text-white ring-2 ring-emerald-400' : 'bg-red-600 text-white ring-2 ring-red-400'
+        : v === 'pass' ? 'bg-slate-700 text-emerald-400 hover:bg-emerald-600/20' : 'bg-slate-700 text-red-400 hover:bg-red-600/20'
+
+      document.getElementById('scoring-pane').innerHTML = `
+        <div class="fade-in space-y-5">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Tier</span>
+              <span class="text-sm font-bold ${c.tier === 1 ? 'text-blue-400' : 'text-cyan-400'}">${c.tier}</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Verdict</div>
+            <div class="flex gap-2">
+              <button onclick="setVerdict('${id}', 'pass')" class="flex-1 py-2 rounded font-semibold text-sm transition-all ${verdictClass('pass')}">Pass</button>
+              <button onclick="setVerdict('${id}', 'fail')" class="flex-1 py-2 rounded font-semibold text-sm transition-all ${verdictClass('fail')}">Fail</button>
+            </div>
+            ${c.verdict ? `<button onclick="setVerdict('${id}', null)" class="w-full mt-1 py-1 rounded text-xs text-slate-500 hover:text-slate-300 transition-colors">Clear verdict</button>` : ''}
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Notes</div>
+            <textarea id="verdict-notes" rows="2" placeholder="Optional notes..."
+              class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+              onblur="saveNotes('${id}')">${c.verdict_notes || ''}</textarea>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">School</div>
+            <div class="text-sm text-slate-300">${c.school}</div>
+          </div>
+
+          ${c.email ? `<div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Email</div>
+            <div class="text-sm text-blue-400">${c.email}</div>
+          </div>` : ''}
+
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Key Web Experience</div>
+            <div class="text-sm text-slate-300 leading-relaxed">${c.key_web_experience}</div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">AI/LLM Experience</div>
+            <div class="text-sm text-slate-300 leading-relaxed">${c.ai_llm_experience}</div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Why Screen</div>
+            <div class="text-sm text-slate-300 leading-relaxed">${c.why_screen}</div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Education Check</div>
+            <div class="text-xs mono text-slate-400 bg-slate-800 rounded p-2 border border-slate-700">${JSON.stringify(c.education_check, null, 2)}</div>
+          </div>
+
+          <!-- Keyboard shortcuts -->
+          <div class="border-t border-slate-700 pt-3 mt-3">
+            <div class="text-[10px] text-slate-500 space-y-0.5">
+              <div><kbd class="bg-slate-700 px-1 rounded">P</kbd> Pass &nbsp; <kbd class="bg-slate-700 px-1 rounded">F</kbd> Fail &nbsp; <kbd class="bg-slate-700 px-1 rounded">↑</kbd><kbd class="bg-slate-700 px-1 rounded">↓</kbd> Navigate</div>
+            </div>
+          </div>
+        </div>
+      `
+    }
+
+    async function setVerdict(id, verdict) {
+      const c = candidates.find(c => c.id === id)
+      if (!c) return
+      const notes = document.getElementById('verdict-notes')?.value || ''
+      await fetch(`/api/verdict/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verdict, notes }),
+      })
+      c.verdict = verdict
+      c.verdict_notes = notes
+      // Refresh analytics
+      analytics = await fetch('/api/analytics').then(r => r.json())
+      updateStatsBar()
+      selectCandidate(id)
+      renderList()
+    }
+
+    async function saveNotes(id) {
+      const notes = document.getElementById('verdict-notes')?.value || ''
+      const c = candidates.find(c => c.id === id)
+      if (!c) return
+      c.verdict_notes = notes
+      await fetch(`/api/verdict/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verdict: c.verdict, notes }),
+      })
+    }
+
+    async function exportExcel() {
+      const btn = event.target
+      btn.textContent = 'Exporting...'
+      btn.disabled = true
+      const res = await fetch('/api/export', { method: 'POST' }).then(r => r.json())
+      btn.textContent = 'Exported ✓'
+      setTimeout(() => { btn.textContent = 'Export Excel'; btn.disabled = false }, 2000)
+    }
+
+    function setFilter(f) {
+      currentFilter = f
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const isActive = btn.dataset.filter === f
+        btn.className = `filter-btn flex-1 px-2 py-1 rounded text-xs font-medium ${isActive ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`
+      })
+      renderList()
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div')
+      div.textContent = text
+      return div.innerHTML
+    }
+
+    // Search
+    document.getElementById('search')?.addEventListener('input', (e) => {
+      currentSearch = e.target.value
+      renderList()
+    })
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return
+      const filtered = getFilteredCandidates()
+      const idx = filtered.findIndex(c => c.id === selectedId)
+
+      if (e.key === 'ArrowDown' || e.key === 'j') {
+        e.preventDefault()
+        const next = idx < filtered.length - 1 ? idx + 1 : 0
+        selectCandidate(filtered[next].id)
+      } else if (e.key === 'ArrowUp' || e.key === 'k') {
+        e.preventDefault()
+        const prev = idx > 0 ? idx - 1 : filtered.length - 1
+        selectCandidate(filtered[prev].id)
+      } else if (e.key === 'p' || e.key === 'P') {
+        if (selectedId) setVerdict(selectedId, 'pass')
+      } else if (e.key === 'f' || e.key === 'F') {
+        if (selectedId) setVerdict(selectedId, 'fail')
+      }
+    })
+
+    init()
+  </script>
+</body>
+</html>
